@@ -1,4 +1,7 @@
+using Azure.Identity;
+using Azure.Storage.Blobs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Azure;
 using WebApplication3;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,6 +12,11 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(c =>
 {
     c.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+});
+builder.Services.AddAzureClients(c =>
+{
+    var uri = new Uri(builder.Configuration["AzureBlobStorage:BlobServiceUri"]!);
+    c.AddBlobServiceClient(uri, new DefaultAzureCredential());
 });
 var app = builder.Build();
 
@@ -31,6 +39,17 @@ app.MapGet("/ef", async (AppDbContext context) =>
     
     await context.Database.MigrateAsync();
     return Results.Ok();
+});
+app.MapGet("/blob", async (BlobServiceClient client) =>
+{
+    var list = new List<string>();
+    
+    await foreach (var container in client.GetBlobContainersAsync())
+    {
+        list.Add(container.Name);
+    }
+    
+    return Results.Ok(list);
 });
 
 app.Run();
