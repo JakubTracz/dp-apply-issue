@@ -15,11 +15,23 @@ builder.Services.AddDbContext<AppDbContext>(c =>
 });
 builder.Services.AddAzureClients(c =>
 {
+    if (builder.Environment.IsDevelopment())
+    {
+        c.AddBlobServiceClient("UseDevelopmentStorage=true");
+        return;
+    }
+    
     var uri = new Uri(builder.Configuration["AzureBlobStorage:BlobServiceUri"]!);
     c.AddBlobServiceClient(uri, new DefaultAzureCredential());
 });
 var app = builder.Build();
 
+if (builder.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+}
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -38,7 +50,25 @@ app.MapGet("/ef", async (AppDbContext context) =>
     }
     
     await context.Database.MigrateAsync();
-    return Results.Ok();
+    return Results.Ok("DB connected and migrated");
+});
+app.MapGet("/create-pet", async (AppDbContext context) =>
+{
+    var pet = new Pet
+    {
+        Id = Guid.NewGuid(),
+        Name = "Fido"
+    };
+    
+    await context.Pets.AddAsync(pet);
+    await context.SaveChangesAsync();
+   
+    return Results.Ok(pet);
+});
+app.MapGet("/pets", async (AppDbContext context) =>
+{
+    var pets = await context.Pets.ToListAsync();
+    return Results.Ok(pets);
 });
 app.MapGet("/blob", async (BlobServiceClient client) =>
 {
