@@ -11,7 +11,7 @@ env:
   DOTNET_VERSION: '10.0.x'           # Set this to the dot net version to use
 
 jobs:
-  build:
+  Migrate:
     runs-on: ubuntu-latest
 
     steps:
@@ -41,10 +41,12 @@ jobs:
           dotnet ef migrations bundle --output efbundle --project WebApplication3/WebApplication3.csproj
       
       - name: Run EF migration
-        run: ./efbundle --connection "${{secrets.DB_CONNECTION_STRING}}"
+        env:
+          SQLSERVER_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+        run: ./efbundle --connection "$SQLSERVER_CONNECTION_STRING"
       
       # Publish
-      - name: dotnet build and publish
+      - name: dotnet publish
         run: dotnet publish -c Release --property:PublishDir='${{ env.AZURE_WEBAPP_PACKAGE_PATH }}' 
           
       # Deploy to Azure Web apps
