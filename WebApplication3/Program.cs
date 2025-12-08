@@ -1,5 +1,6 @@
 using Azure.Identity;
 using Azure.Storage.Blobs;
+using Bogus;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using WebApplication3;
@@ -54,10 +55,13 @@ app.MapGet("/ef", async (AppDbContext context) =>
 });
 app.MapGet("/create-pet", async (AppDbContext context) =>
 {
+    
+    
     var pet = new Pet
     {
         Id = Guid.NewGuid(),
-        Name = "Fido"
+        Name = new Faker().Name.FirstName(),
+        Age = new Random().Next(1, 15)
     };
     
     await context.Pets.AddAsync(pet);
