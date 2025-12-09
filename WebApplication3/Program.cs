@@ -13,22 +13,26 @@ using Wolverine.SqlServer;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
-builder.Host.UseWolverine(c =>
-{
-    c.CodeGeneration.TypeLoadMode = TypeLoadMode.Dynamic;
-    c.PersistMessagesWithSqlServer(connectionString, "wolverine");
-    c.Policies.UseDurableLocalQueues();
-    c.Durability.KeepAfterMessageHandling = 3.Days();
-    c.Policies.OnAnyException()
-        .ScheduleRetry(5.Seconds(), 10.Seconds(), 30.Seconds());
-    c.UseEntityFrameworkCoreTransactions();
-});
+// builder.Host.UseWolverine(c =>
+// {
+//     c.CodeGeneration.TypeLoadMode = TypeLoadMode.Dynamic;
+//     c.PersistMessagesWithSqlServer(connectionString, "wolverine");
+//     c.Policies.UseDurableLocalQueues();
+//     c.Durability.KeepAfterMessageHandling = 3.Days();
+//     c.Policies.OnAnyException()
+//         .ScheduleRetry(5.Seconds(), 10.Seconds(), 30.Seconds());
+//     c.UseEntityFrameworkCoreTransactions();
+// });
 var services = builder.Services;
 services.AddOpenApi();
-services.AddDbContextWithWolverineIntegration<AppDbContext>(c =>
+// services.AddDbContextWithWolverineIntegration<AppDbContext>(c =>
+// {
+//     c.UseSqlServer(connectionString);
+// });
+services.AddDbContextFactory<AppDbContext>(o =>
 {
-    c.UseSqlServer(connectionString);
-}).AddDbContextFactory<AppDbContext>();
+    o.UseSqlServer(connectionString);
+});
     
 services.AddAzureClients(c =>
 {
