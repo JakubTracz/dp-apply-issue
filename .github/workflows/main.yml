@@ -74,9 +74,9 @@ jobs:
           dotnet run --project ./WebApplication3/WebApplication3.csproj -- db-apply
 #          dotnet ef migrations bundle --output efbundle --project WebApplication3/WebApplication3.csproj
 
-      - name: Run EF migration
-
-        run: ./efbundle --connection "$SQLSERVER_CONNECTION_STRING"
+#      - name: Run EF migration
+#
+#        run: ./efbundle --connection "$SQLSERVER_CONNECTION_STRING"
       - name: Logout after migration
         run: az logout
 
