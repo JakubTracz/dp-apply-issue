@@ -1,3 +1,4 @@
+using Bogus;
 using JasperFx;
 using JasperFx.CodeGeneration;
 using JasperFx.Core;
@@ -40,9 +41,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.MapGet("/", () => "Hello from GitHub deploy!");
-app.MapGet("/create-pet", async (IMessageBus bus) =>
+app.MapGet("/add", async (IMessageBus bus) =>
 {
-    var pet = await bus.InvokeAsync<Pet>(new PetCommand());
+    var command = new CreatePetCommand(new Faker().Name.FirstName(), new Random().Next(1, 10));
+    var pet = await bus.InvokeAsync<Pet>(command);
     return Results.Ok(pet);
 });
 app.MapGet("/pets", async (AppDbContext context) =>

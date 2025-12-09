@@ -4,6 +4,5 @@ public sealed class Pet
 {
     public Guid Id { get; set; }
     public string Name { get; set; }
-    public int NumberOfToys { get; set; }
     public int Age { get; set; }
 }
