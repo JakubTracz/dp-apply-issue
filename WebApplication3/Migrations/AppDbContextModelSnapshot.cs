@@ -36,9 +36,8 @@ namespace WebApplication3.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("NumberOfToys")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("NumberOfToys")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

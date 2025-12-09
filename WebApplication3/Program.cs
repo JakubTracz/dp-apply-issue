@@ -55,13 +55,12 @@ app.MapGet("/ef", async (AppDbContext context) =>
 });
 app.MapGet("/create-pet", async (AppDbContext context) =>
 {
-    
-    
     var pet = new Pet
     {
         Id = Guid.NewGuid(),
         Name = new Faker().Name.FirstName(),
-        Age = new Random().Next(1, 15)
+        Age = new Random().Next(1, 15),
+        NumberOfToys = new Random().Next(1, 10)
     };
     
     await context.Pets.AddAsync(pet);
