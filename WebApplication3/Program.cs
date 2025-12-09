@@ -1,20 +1,36 @@
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using Bogus;
+using JasperFx.CodeGeneration;
+using JasperFx.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using WebApplication3;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
+using Wolverine.ErrorHandling;
+using Wolverine.SqlServer;
 
 var builder = WebApplication.CreateBuilder(args);
-
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-builder.Services.AddDbContext<AppDbContext>(c =>
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
+builder.Host.UseWolverine(c =>
 {
-    c.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+    c.CodeGeneration.TypeLoadMode = TypeLoadMode.Dynamic;
+    c.PersistMessagesWithSqlServer(connectionString, "wolverine");
+    c.Policies.UseDurableLocalQueues();
+    c.Durability.KeepAfterMessageHandling = 3.Days();
+    c.Policies.OnAnyException()
+        .ScheduleRetry(5.Seconds(), 10.Seconds(), 30.Seconds());
+    c.UseEntityFrameworkCoreTransactions();
 });
-builder.Services.AddAzureClients(c =>
+var services = builder.Services;
+services.AddOpenApi();
+services.AddDbContextWithWolverineIntegration<AppDbContext>(c =>
+{
+    c.UseSqlServer(connectionString);
+}).AddDbContextFactory<AppDbContext>();
+    
+services.AddAzureClients(c =>
 {
     if (builder.Environment.IsDevelopment())
     {
@@ -27,12 +43,6 @@ builder.Services.AddAzureClients(c =>
 });
 var app = builder.Build();
 
-// if (builder.Environment.IsDevelopment())
-// {
-//     using var scope = app.Services.CreateScope();
-//     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-//     db.Database.Migrate();
-// }
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -53,19 +63,9 @@ app.MapGet("/ef", async (AppDbContext context) =>
     await context.Database.MigrateAsync();
     return Results.Ok("DB connected and migrated");
 });
-app.MapGet("/create-pet", async (AppDbContext context) =>
+app.MapGet("/create-pet", async (IMessageBus bus) =>
 {
-    var pet = new Pet
-    {
-        Id = Guid.NewGuid(),
-        Name = new Faker().Name.FirstName(),
-        Age = new Random().Next(1, 15),
-        NumberOfToys = new Random().Next(1, 10)
-    };
-    
-    await context.Pets.AddAsync(pet);
-    await context.SaveChangesAsync();
-   
+    var pet = await bus.InvokeAsync<Pet>(new PetCommand());
     return Results.Ok(pet);
 });
 app.MapGet("/pets", async (AppDbContext context) =>
