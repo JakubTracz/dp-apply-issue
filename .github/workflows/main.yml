@@ -7,10 +7,8 @@ permissions:
   contents: read
 
 env:
-  AZURE_WEBAPP_NAME: awaw-lgbs-ams-crown-n01
+  AZURE_WEBAPP_NAME: ${{ secrets.AZURE_WEBAPP_NAME }}
   DOTNET_VERSION: '10.0.x'
-  ARTIFACT_NAME: app-publish
-  PUBLISH_DIR: publish
 
 jobs:
   Build:
@@ -27,18 +25,6 @@ jobs:
 
       - name: Restore dependencies
         run: dotnet restore
-
-      - name: Build solution
-        run: dotnet build --configuration Release --no-restore
-
-      - name: Publish web app locally
-        run: dotnet publish ./WebApplication3/WebApplication3.csproj --configuration Release --no-build --output ${{ env.PUBLISH_DIR }}
-
-      - name: Upload published artifact for deployment
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ env.PUBLISH_DIR }}
 
   Migrate:
     needs: Build
@@ -72,39 +58,5 @@ jobs:
         run: |
           dotnet tool install --global dotnet-ef
           dotnet run --project ./WebApplication3/WebApplication3.csproj -- db-apply
-#          dotnet ef migrations bundle --output efbundle --project WebApplication3/WebApplication3.csproj
-
-#      - name: Run EF migration
-#
-#        run: ./efbundle --connection "$SQLSERVER_CONNECTION_STRING"
       - name: Logout after migration
-        run: az logout
-
-  Deploy:
-    needs:
-      - Build
-      - Migrate
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Download published artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ env.PUBLISH_DIR }}
-
-      - name: Azure login (OIDC) for deploy
-        uses: azure/login@v2
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Deploy to Azure Web App
-        uses: azure/webapps-deploy@v3
-        with:
-          app-name: ${{ env.AZURE_WEBAPP_NAME }}
-          package: ${{ env.PUBLISH_DIR }}
-
-      - name: Logout after deploy
         run: az logout
