@@ -32,10 +32,7 @@ jobs:
         run: dotnet build --configuration Release --no-restore
 
       - name: Publish web app locally
-        run: dotnet publish ./WebApplication3/WebApplication3.csproj \
-          --configuration Release \
-          --no-build \
-          --output ${{ env.PUBLISH_DIR }}
+        run: dotnet publish ./WebApplication3/WebApplication3.csproj --configuration Release --no-build --output ${{ env.PUBLISH_DIR }}
 
       - name: Upload published artifact for deployment
         uses: actions/upload-artifact@v4
