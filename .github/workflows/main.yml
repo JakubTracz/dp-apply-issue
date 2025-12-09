@@ -1,61 +1,111 @@
-name: Run Azure CLI Login with OpenID Connect
+name: Build, Migrate and Deploy with OIDC
+
 on: [push]
 
 permissions:
-      id-token: write
-      contents: read
+  id-token: write
+  contents: read
 
 env:
-  AZURE_WEBAPP_NAME: awaw-lgbs-ams-crown-n01    # Set this to your application's name
-  AZURE_WEBAPP_PACKAGE_PATH: '.'      # Set this to the path to your web app project, defaults to the repository root
-  DOTNET_VERSION: '10.0.x'           # Set this to the dot net version to use
+  AZURE_WEBAPP_NAME: awaw-lgbs-ams-crown-n01
+  DOTNET_VERSION: '10.0.x'
+  ARTIFACT_NAME: app-publish
+  PUBLISH_DIR: publish
 
 jobs:
-  Migrate:
+  Build:
     runs-on: ubuntu-latest
 
     steps:
-      # Check out the repo
-      - uses: actions/checkout@main
-      - uses: azure/login@v2
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build solution
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Publish web app
+        run: dotnet publish ./WebApplication3/WebApplication3.csproj \
+          --configuration Release \
+          --no-build \
+          --output ${{ env.PUBLISH_DIR }}
+
+      - name: Upload published artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ env.PUBLISH_DIR }}
+
+  Migrate:
+    needs: Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build solution (for EF tooling)
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Azure login (OIDC) for migration
+        uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # Setup .NET Core SDK
-      - name: Setup .NET Core
-        uses: actions/setup-dotnet@v3
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }} 
-      
-      - name: Restore dependencies
-        run: dotnet restore
-      
-      - name: Build solution
-        run: dotnet build --no-restore --configuration Release
-      
       - name: Create EF migration bundle
         run: |
           dotnet tool install --global dotnet-ef
           dotnet ef migrations bundle --output efbundle --project WebApplication3/WebApplication3.csproj
-      
+
       - name: Run EF migration
         env:
           SQLSERVER_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
         run: ./efbundle --connection "$SQLSERVER_CONNECTION_STRING"
-      
-      # Publish
-      - name: dotnet publish
-        run: dotnet publish -c Release --property:PublishDir='${{ env.AZURE_WEBAPP_PACKAGE_PATH }}' 
-          
-      # Deploy to Azure Web apps
-      - name: 'Run Azure webapp deploy action using publish profile credentials'
+      - name: Logout after migration
+        run: az logout
+
+  Deploy:
+    needs:
+      - Build
+      - Migrate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download published artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ env.PUBLISH_DIR }}
+
+      - name: Azure login (OIDC) for deploy
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
-        with: 
-          app-name: ${{ env.AZURE_WEBAPP_NAME }} # Replace with your app name
-          package: '${{ env.AZURE_WEBAPP_PACKAGE_PATH }}/WebApplication3'
-      
-      - name: logout
-        run: |
-          az logout
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: ${{ env.PUBLISH_DIR }}
+
+      - name: Logout after deploy
+        run: az logout
