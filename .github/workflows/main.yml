@@ -69,7 +69,8 @@ jobs:
       - name: Create EF migration bundle
         run: |
           dotnet tool install --global dotnet-ef
-          dotnet ef migrations bundle --output efbundle --project WebApplication3/WebApplication3.csproj
+          dotnet run --project ./WebApplication3/WebApplication3.csproj -- db-apply
+#          dotnet ef migrations bundle --output efbundle --project WebApplication3/WebApplication3.csproj
 
       - name: Run EF migration
         env:
